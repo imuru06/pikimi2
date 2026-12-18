@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hán Tự Pokémon - Pikachu Phóng Sét & Flashcard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(ellipse at bottom, #1e293b 0%, #090d16 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .hanzi-font {
+      font-family: 'Noto Sans SC', sans-serif;
+    }
+    .stars-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, #facc15, rgba(0,0,0,0)),
+        radial-gradient(1.5px 1.5px at 110px 140px, #38bdf8, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 220px 80px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(1px 1px at 320px 210px, #f472b6, rgba(0,0,0,0));
+      background-repeat: repeat;
+      background-size: 400px 300px;
+      opacity: 0.35;
+      animation: twinkle 10s infinite alternate;
+    }
+    @keyframes twinkle {
+      0% { opacity: 0.25; }
+      100% { opacity: 0.5; }
+    }
+    .neon-border {
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.22), inset 0 0 12px rgba(250, 204, 21, 0.08);
+    }
+    #drawCanvas {
+      touch-action: none;
+      cursor: crosshair;
+      background-color: rgba(15, 23, 42, 0.9);
+    }
+    .perspective { perspective: 1200px; }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .card-inner.is-flipped { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+    }
+    .card-back { transform: rotateY(180deg); }
+    @keyframes popIn {
+      0% { transform: scale(0.78) translateY(14px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake { animation: shake 0.35s ease; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex flex-col items-center relative selection:bg-yellow-500/30">
+  <div class="stars-bg"></div>
+
+  <!-- HEADER -->
+  <header class="w-full max-w-4xl px-4 pt-3 pb-2 relative z-10 flex flex-col gap-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center shadow-lg shadow-yellow-500/30 text-2xl">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-yellow-300 via-amber-200 to-cyan-300 bg-clip-text text-transparent">
+            Hán Tự Pokémon
+          </h1>
+          <p class="text-[11px] text-slate-400 leading-none">Pikachu phóng sét • Vẽ Hán tự / Gõ Pinyin</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="flex bg-slate-900/80 border border-slate-700/80 rounded-xl p-1 backdrop-blur-md">
+        <button id="tabGame" onclick="switchMode('game')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 shadow">
+          ⚡ Chiến đấu
+        </button>
+        <button id="tabShop" onclick="switchMode('shop')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          🛒 Cửa hàng
+        </button>
+        <button id="tabFlash" onclick="switchMode('flash')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          🗂️ Flashcard
+        </button>
+      </div>
+    </div>
+
+    <!-- Topic Filter Bar -->
+    <div id="categoryBar" class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+      <button data-cat="Tất cả" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-slate-950 transition">Tất cả</button>
+      <button data-cat="Bài 16" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 16</button>
+      <button data-cat="Bài 17" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 17</button>
+      <button data-cat="Bài 18" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 18</button>
+      <button data-cat="Bài 19" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 19</button>
+      <button data-cat="Bài 20" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 20</button>
+      <button data-cat="Bài 21" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bài 21</button>
+      <button data-cat="Bổ sung" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">Bổ sung</button>
+      <button data-cat="12 Con giáp" class="cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition">12 Con giáp</button>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="w-full max-w-4xl px-3 sm:px-4 pb-8 relative z-10 flex-1 flex flex-col">
+
+    <!-- ==================== MODE 1: PIKACHU GAME ==================== -->
+    <section id="gameSection" class="flex flex-col gap-3 w-full">
+      <!-- Score & Timer HUD -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/75 border border-slate-700/70 backdrop-blur-md text-xs sm:text-sm">
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">Điểm:</span>
+            <span id="scoreDisplay" class="font-extrabold text-yellow-300 text-base">0</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">Combo:</span>
+            <span id="comboDisplay" class="font-extrabold text-pink-400 text-base">0x</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">Thời gian:</span>
+            <span id="hudTimer" class="font-extrabold text-cyan-300 text-base">30s</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">Đã làm:</span>
+            <span id="doneCounter" class="font-extrabold text-emerald-300 text-base">0/0</span>
+          </div>
+          <div class="hidden sm:flex items-center gap-1.5">
+            <span class="text-slate-400">Cần ôn:</span>
+            <span id="retryCounter" class="font-extrabold text-rose-400 text-base">0</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="switchMode('shop')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold transition">
+            🛒 Shop
+          </button>
+          <span id="currentCatBadge" class="px-2 py-0.5 rounded-md bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 text-[11px] font-medium">Bài 21</span>
+          <button onclick="speakCurrentWord()" title="Nghe phát âm" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-slate-600 transition">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh tiến độ từ đã làm -->
+      <div class="w-full flex flex-col gap-1 px-1">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span id="progressLabel">Tiến độ chủ đề: 0 / 0 từ</span>
+          <span id="retryHintLabel" class="text-rose-300/90">Từ sai sẽ lặp lại ở lượt sau</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800/90 rounded-full overflow-hidden border border-slate-700/60">
+          <div id="gameProgressBar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Custom Time Panel -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/65 border border-slate-800 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-slate-400 font-semibold mr-1">⏱️ Tự chỉnh:</span>
+          <button onclick="setFallDuration(15)" class="time-preset px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">15s</button>
+          <button onclick="setFallDuration(30)" class="time-preset px-2 py-1 rounded-lg bg-yellow-500/25 text-yellow-300 border border-yellow-500/50 font-bold transition">30s</button>
+          <button onclick="setFallDuration(60)" class="time-preset px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">60s</button>
+          <button onclick="setFallDuration(90)" class="time-preset px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">90s</button>
+          <button onclick="setFallDuration(0)" class="time-preset px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">∞ Không giới hạn</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="timeSlider" type="range" min="5" max="180" value="30" class="w-24 sm:w-28 accent-yellow-400" oninput="setFallDuration(Number(this.value))" />
+          <input id="timeNumber" type="number" min="5" max="180" value="30" class="w-14 px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-center text-yellow-300 font-bold" onchange="setFallDuration(Number(this.value))" />
+          <span class="text-slate-400">s</span>
+        </div>
+      </div>
+
+      <!-- Battle Canvas -->
+      <div class="relative w-full h-60 sm:h-68 md:h-72 rounded-2xl overflow-hidden border border-yellow-500/40 neon-border bg-slate-950">
+        <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Meaning Popup -->
+        <div id="meaningPopup" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+          <div class="animate-pop bg-gradient-to-br from-slate-900 to-slate-800 border border-yellow-400/60 rounded-2xl p-4 sm:p-5 text-center shadow-2xl max-w-sm w-full">
+            <div id="popupTag" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 mb-2">
+              ⚡ BẮN TRÚNG!
+            </div>
+            <div id="popupHanzi" class="hanzi-font text-4xl sm:text-5xl font-bold text-white mb-1">上车</div>
+            <div id="popupPinyin" class="text-base font-semibold text-cyan-300 mb-2">shàng chē</div>
+            <div id="popupMeaning" class="text-lg font-bold text-yellow-300">lên xe</div>
+            <div id="popupNote" class="text-xs text-slate-400 mt-1">Hán Việt: thượng xa</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Input Area -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+        <div id="drawBox" class="md:col-span-7 flex flex-col items-center bg-slate-900/75 border border-slate-700/80 rounded-2xl p-3 backdrop-blur-md">
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <span id="taskIcon">✍️</span>
+              <span id="taskTitle">Hiện Pinyin → Vẽ Hán tự:</span>
+              <span id="targetHintLabel" class="hanzi-font text-cyan-300 text-sm font-bold"></span>
+            </span>
+            <label id="ghostToggleWrap" class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="toggleGhost" type="checkbox" checked class="accent-yellow-400 w-3.5 h-3.5 rounded" />
+              Chữ mờ
+            </label>
+          </div>
+
+          <!-- Draw Canvas -->
+          <div id="drawCanvasWrap" class="relative w-full max-w-[340px] aspect-square sm:aspect-[16/11] rounded-xl overflow-hidden border-2 border-dashed border-yellow-500/40 bg-slate-950/90">
+            <canvas id="drawCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Pinyin Input -->
+          <div id="pinyinInputWrap" class="hidden w-full max-w-[340px] py-6 px-4 rounded-xl border-2 border-dashed border-yellow-500/40 bg-slate-950/90 flex-col items-center justify-center gap-3">
+            <div class="hanzi-font text-5xl font-bold text-white tracking-wider" id="pinyinPromptHanzi">上车</div>
+            <input id="pinyinAnswerInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+              placeholder="Gõ pinyin (vd: shang che)..."
+              class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-yellow-500/50 text-center text-lg font-bold text-yellow-300 placeholder-slate-500 outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-500/20" />
+            <p class="text-[11px] text-slate-400 text-center">Mẹo: Gõ không dấu hay có dấu thanh điệu đều được!</p>
+          </div>
+
+          <p id="feedbackMsg" class="text-xs font-medium text-slate-400 mt-2 min-h-[16px] text-center">
+            Nhìn Pinyin rồi vẽ chữ Hán, sau đó bấm <b class="text-yellow-300">PIKACHU PHÓNG SÉT!</b>
+          </p>
+        </div>
+
+        <!-- Controls Panel -->
+        <div class="md:col-span-5 flex flex-col justify-between gap-2.5 bg-slate-900/75 border border-slate-700/80 rounded-2xl p-3 backdrop-blur-md">
+          <div class="hidden md:block text-center p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+            <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Mục tiêu hiện tại</div>
+            <div id="sidePinyin" class="text-lg font-bold text-cyan-300">...</div>
+            <div id="sideHanzi" class="hanzi-font text-4xl font-bold text-white mt-0.5">...</div>
+            <div id="sideHint" class="text-[11px] text-slate-500 mt-1">Viết đúng để phóng sét!</div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button onclick="fireCheck()" class="w-full py-3.5 rounded-xl font-extrabold text-slate-950 text-sm sm:text-base tracking-wide flex items-center justify-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 shadow-lg shadow-yellow-500/30 active:scale-95 transition">
+              <span>⚡ PIKACHU PHÓNG SÉT!</span>
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="clearBtn" onclick="clearAction()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-xs sm:text-sm transition">
+                🧹 Xóa vẽ lại
+              </button>
+              <button onclick="skipWord()" class="py-2.5 rounded-xl bg-purple-900/40 hover:bg-purple-800/50 border border-purple-500/40 text-purple-200 font-semibold text-xs sm:text-sm transition">
+                ⏭️ Bỏ qua / Nghĩa
+              </button>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 bg-slate-950/50 rounded-lg p-2 border border-slate-800/80">
+            🎯 Xen kẽ: Hiện <b>Pinyin</b> → Vẽ chữ Hán | Hiện <b>Hán tự</b> → Gõ Pinyin (khớp ≥32% là bắn!)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 2: FLASHCARD ==================== -->
+    <section id="flashSection" class="hidden flex-col items-center gap-4 w-full max-w-lg mx-auto pt-2">
+      <div class="w-full flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-xs text-slate-300 font-medium">
+          <span id="flashCounter">Thẻ 1 / 1</span>
+          <span id="masteredCounter" class="text-emerald-400">Đã thuộc: 0</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="flashProgress" class="h-full bg-gradient-to-r from-yellow-400 to-cyan-400 transition-all duration-300" style="width: 1%;"></div>
+        </div>
+      </div>
+
+      <div class="w-full flex items-center justify-between gap-2">
+        <label class="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/80 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer select-none">
+          <input id="toggleFlashPinyin" type="checkbox" checked class="accent-yellow-400" onchange="renderFlashcard()" />
+          Hiện Pinyin
+        </label>
+        <button onclick="shuffleFlashcards()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-yellow-300 transition">
+          🔀 Trộn ngẫu nhiên
+        </button>
+      </div>
+
+      <div class="w-full h-72 sm:h-80 perspective cursor-pointer" onclick="flipCard()">
+        <div id="cardInner" class="card-inner">
+          <div class="card-face bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 border-2 border-yellow-500/40 neon-border flex flex-col items-center justify-center p-6 text-center select-none">
+            <span id="fcCat" class="absolute top-4 left-4 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">Bài 21</span>
+            <button onclick="event.stopPropagation(); speakFlashWord();" class="absolute top-3.5 right-4 p-2 rounded-full bg-slate-800/80 hover:bg-slate-700 text-yellow-300 border border-slate-600 transition">
+              🔊
+            </button>
+            <div id="fcHanzi" class="hanzi-font text-6xl sm:text-7xl font-bold text-white mb-3 tracking-wider">上车</div>
+            <div id="fcPinyin" class="text-xl sm:text-2xl font-semibold text-cyan-300">shàng chē</div>
+            <div class="absolute bottom-4 text-xs text-slate-500">Chạm vào thẻ để xem nghĩa</div>
+          </div>
+
+          <div class="card-face card-back bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 border-2 border-cyan-500/50 flex flex-col items-center justify-center p-6 text-center select-none">
+            <span id="fcBackHanzi" class="hanzi-font text-3xl font-bold text-slate-300 mb-1">上车</span>
+            <span id="fcBackPinyin" class="text-base font-medium text-cyan-300 mb-4">shàng chē</span>
+            <div class="w-16 h-0.5 bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent mb-4"></div>
+            <div id="fcMeaning" class="text-2xl sm:text-3xl font-extrabold text-yellow-300 mb-2">lên xe</div>
+            <div id="fcNote" class="text-sm text-slate-300 bg-slate-800/70 px-3 py-1 rounded-lg border border-slate-700">Hán Việt: thượng xa</div>
+            <div class="absolute bottom-4 text-xs text-slate-500">Chạm lại để úp thẻ</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="w-full grid grid-cols-3 gap-2.5">
+        <button onclick="prevCard()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm transition">
+          ⬅️ Trước
+        </button>
+        <button id="btnMastered" onclick="toggleMastered()" class="py-3 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/50 border border-emerald-500/40 text-emerald-300 font-bold text-sm transition">
+          ✅ Đã thuộc
+        </button>
+        <button onclick="nextCard()" class="py-3 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-sm transition">
+          Sau ➡️
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 3: POKÉMON SHOP ==================== -->
+    <section id="shopSection" class="hidden flex-col gap-4 w-full pt-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-slate-900/80 border border-yellow-500/35">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-yellow-300">🛒 Cửa Hàng Pokémon Chiến Đấu</h2>
+          <p class="text-xs text-slate-400">Dùng <b>Điểm</b> kiếm được khi trả lời đúng để mở khóa &amp; đổi Pokémon thay Pikachu.</p>
+        </div>
+        <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950 border border-yellow-500/40">
+          <span class="text-xs text-slate-400">Điểm hiện có:</span>
+          <span id="shopScoreDisplay" class="text-lg font-extrabold text-yellow-300">0</span>
+        </div>
+      </div>
+
+      <div id="shopToast" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-center border"></div>
+
+      <div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+  </main>
+
+  <script>
+    /* ================= 1. TOÀN BỘ TỪ VỰNG (BÀI 16-21, BỔ SUNG, 12 CON GIÁP) ================= */
+    const VOCAB_DATA = [
+      // Bài 16
+      { hanzi: "现在", pinyin: "xiànzài", meaning: "bây giờ", note: "hiện tại", cat: "Bài 16" },
+      { hanzi: "跟", pinyin: "gēn", meaning: "cùng, với", note: "căn", cat: "Bài 16" },
+      { hanzi: "一起", pinyin: "yìqǐ", meaning: "cùng nhau", note: "nhất khởi", cat: "Bài 16" },
+      { hanzi: "咱们", pinyin: "zánmen", meaning: "chúng ta, chúng mình", note: "ta môn", cat: "Bài 16" },
+      { hanzi: "走", pinyin: "zǒu", meaning: "đi", note: "tẩu", cat: "Bài 16" },
+      { hanzi: "常", pinyin: "cháng", meaning: "thường, thông thường", note: "thường", cat: "Bài 16" },
+      { hanzi: "借", pinyin: "jiè", meaning: "vay, mượn", note: "tá", cat: "Bài 16" },
+      { hanzi: "有时候", pinyin: "yǒu shíhou", meaning: "có lúc, có khi", note: "hữu thời hậu", cat: "Bài 16" },
+      { hanzi: "时候", pinyin: "shíhou", meaning: "thời gian, khi, lúc", note: "thời hậu", cat: "Bài 16" },
+      { hanzi: "上网", pinyin: "shàng wǎng", meaning: "lên mạng", note: "thượng võng", cat: "Bài 16" },
+      { hanzi: "网", pinyin: "wǎng", meaning: "mạng, Internet", note: "võng", cat: "Bài 16" },
+      { hanzi: "查", pinyin: "chá", meaning: "kiểm tra, tìm kiếm", note: "tra", cat: "Bài 16" },
+      { hanzi: "资料", pinyin: "zīliào", meaning: "tư liệu, tài liệu", note: "tư liệu", cat: "Bài 16" },
+      { hanzi: "总是", pinyin: "zǒngshì", meaning: "luôn luôn", note: "tổng thị", cat: "Bài 16" },
+      { hanzi: "宿舍", pinyin: "sùshè", meaning: "kí túc xá", note: "túc xá", cat: "Bài 16" },
+      { hanzi: "安静", pinyin: "ānjìng", meaning: "yên tĩnh, yên lặng", note: "an tĩnh", cat: "Bài 16" },
+      { hanzi: "晚上", pinyin: "wǎnshang", meaning: "buổi tối", note: "vãn thượng", cat: "Bài 16" },
+      { hanzi: "复习", pinyin: "fùxí", meaning: "ôn tập", note: "phức tập", cat: "Bài 16" },
+      { hanzi: "课文", pinyin: "kèwén", meaning: "bài khóa, bài đọc", note: "khóa văn", cat: "Bài 16" },
+      { hanzi: "预习", pinyin: "yùxí", meaning: "chuẩn bị bài", note: "dự tập", cat: "Bài 16" },
+      { hanzi: "生词", pinyin: "shēngcí", meaning: "từ mới", note: "sinh từ", cat: "Bài 16" },
+      { hanzi: "或者", pinyin: "huòzhě", meaning: "hoặc, hoặc là", note: "hoặc giả", cat: "Bài 16" },
+      { hanzi: "练习", pinyin: "liànxí", meaning: "luyện tập", note: "luyện tập", cat: "Bài 16" },
+      { hanzi: "聊天儿", pinyin: "liáo tiānr", meaning: "nói chuyện, tán chuyện", note: "liêu thiên nhi", cat: "Bài 16" },
+      { hanzi: "发", pinyin: "fā", meaning: "gửi đi, chuyển, phát", note: "phát", cat: "Bài 16" },
+      { hanzi: "微信", pinyin: "wēixìn", meaning: "WeChat", note: "vi tín", cat: "Bài 16" },
+      { hanzi: "收发", pinyin: "shōufā", meaning: "nhận và chuyển", note: "thu phát", cat: "Bài 16" },
+      { hanzi: "收", pinyin: "shōu", meaning: "thu, nhận", note: "thu", cat: "Bài 16" },
+      { hanzi: "邮件", pinyin: "yóujiàn", meaning: "bưu kiện, thư, email", note: "bưu kiện", cat: "Bài 16" },
+      { hanzi: "电影", pinyin: "diànyǐng", meaning: "phim, điện ảnh", note: "điện ảnh", cat: "Bài 16" },
+      { hanzi: "电视剧", pinyin: "diànshìjù", meaning: "phim truyền hình", note: "điện thị kịch", cat: "Bài 16" },
+      { hanzi: "电视", pinyin: "diànshì", meaning: "ti vi, vô tuyến", note: "điện thị", cat: "Bài 16" },
+      { hanzi: "休息", pinyin: "xiūxi", meaning: "nghỉ ngơi", note: "hưu tức", cat: "Bài 16" },
+      { hanzi: "公园", pinyin: "gōngyuán", meaning: "công viên", note: "công viên", cat: "Bài 16" },
+      { hanzi: "超市", pinyin: "chāoshì", meaning: "siêu thị", note: "siêu thị", cat: "Bài 16" },
+      { hanzi: "东西", pinyin: "dōngxi", meaning: "đồ, đồ vật", note: "đông tây", cat: "Bài 16" },
+
+      // Bài 17
+      { hanzi: "在", pinyin: "zài", meaning: "đang", note: "tại", cat: "Bài 17" },
+      { hanzi: "出来", pinyin: "chūlai", meaning: "ra đây, ra", note: "xuất lai", cat: "Bài 17" },
+      { hanzi: "来", pinyin: "lái", meaning: "đến, tới", note: "lai", cat: "Bài 17" },
+      { hanzi: "正在", pinyin: "zhèngzài", meaning: "đang", note: "chính tại", cat: "Bài 17" },
+      { hanzi: "音乐", pinyin: "yīnyuè", meaning: "âm nhạc", note: "âm nhạc", cat: "Bài 17" },
+      { hanzi: "没有", pinyin: "méiyǒu", meaning: "không có", note: "một hữu", cat: "Bài 17" },
+      { hanzi: "正", pinyin: "zhèng", meaning: "đang", note: "chính", cat: "Bài 17" },
+      { hanzi: "录音", pinyin: "lùyīn", meaning: "ghi âm", note: "lục âm", cat: "Bài 17" },
+      { hanzi: "事儿", pinyin: "shìr", meaning: "sự việc, việc", note: "sự nhi", cat: "Bài 17" },
+      { hanzi: "书店", pinyin: "shūdiàn", meaning: "hiệu sách", note: "thư điếm", cat: "Bài 17" },
+      { hanzi: "想", pinyin: "xiǎng", meaning: "muốn", note: "tưởng", cat: "Bài 17" },
+      { hanzi: "汉英", pinyin: "Hàn-Yīng", meaning: "Hán - Anh", note: "Hán Anh", cat: "Bài 17" },
+      { hanzi: "坐", pinyin: "zuò", meaning: "ngồi (đi xe 4 bánh, máy bay)", note: "tọa", cat: "Bài 17" },
+      { hanzi: "挤", pinyin: "jǐ", meaning: "chen chúc, chật chội", note: "tễ", cat: "Bài 17" },
+      { hanzi: "骑", pinyin: "qí", meaning: "cưỡi, đi (xe 2 bánh)", note: "kỵ", cat: "Bài 17" },
+      { hanzi: "行", pinyin: "xíng", meaning: "được, không sao", note: "hành", cat: "Bài 17" },
+      { hanzi: "学期", pinyin: "xuéqī", meaning: "học kỳ", note: "học kỳ", cat: "Bài 17" },
+      { hanzi: "门", pinyin: "mén", meaning: "môn (học)", note: "môn", cat: "Bài 17" },
+      { hanzi: "课", pinyin: "kè", meaning: "bài, khóa", note: "khóa", cat: "Bài 17" },
+      { hanzi: "综合", pinyin: "zōnghé", meaning: "tổng hợp", note: "tổng hợp", cat: "Bài 17" },
+      { hanzi: "口语", pinyin: "kǒuyǔ", meaning: "khẩu ngữ", note: "khẩu ngữ", cat: "Bài 17" },
+      { hanzi: "听力", pinyin: "tīnglì", meaning: "nghe hiểu", note: "thính lực", cat: "Bài 17" },
+      { hanzi: "阅读", pinyin: "yuèdú", meaning: "đọc hiểu", note: "duyệt đọc", cat: "Bài 17" },
+      { hanzi: "文化", pinyin: "wénhuà", meaning: "văn hóa", note: "văn hóa", cat: "Bài 17" },
+      { hanzi: "体育", pinyin: "tǐyù", meaning: "thể dục", note: "thể dục", cat: "Bài 17" },
+      { hanzi: "教", pinyin: "jiāo", meaning: "dạy", note: "giáo", cat: "Bài 17" },
+
+      // Bài 18
+      { hanzi: "修", pinyin: "xiū", meaning: "sửa, sửa chữa", note: "tu", cat: "Bài 18" },
+      { hanzi: "顺便", pinyin: "shùnbiàn", meaning: "nhân tiện, tiện", note: "thuận tiện", cat: "Bài 18" },
+      { hanzi: "替", pinyin: "tì", meaning: "thế, thay thế", note: "thế", cat: "Bài 18" },
+      { hanzi: "盒", pinyin: "hé", meaning: "hộp, cặp lồng", note: "hạp", cat: "Bài 18" },
+      { hanzi: "曲别针", pinyin: "qūbiézhēn", meaning: "ghim giấy", note: "khúc biệt châm", cat: "Bài 18" },
+      { hanzi: "拿", pinyin: "ná", meaning: "cầm, lấy, nhặt", note: "nã", cat: "Bài 18" },
+      { hanzi: "不用", pinyin: "búyòng", meaning: "không cần, không dùng", note: "bất dụng", cat: "Bài 18" },
+      { hanzi: "用", pinyin: "yòng", meaning: "dùng", note: "dụng", cat: "Bài 18" },
+      { hanzi: "旅行", pinyin: "lǚxíng", meaning: "du lịch, lữ hành", note: "lữ hành", cat: "Bài 18" },
+      { hanzi: "代表", pinyin: "dàibiǎo", meaning: "đại biểu, đại diện", note: "đại biểu", cat: "Bài 18" },
+      { hanzi: "团", pinyin: "tuán", meaning: "đoàn", note: "đoàn", cat: "Bài 18" },
+      { hanzi: "参观", pinyin: "cānguān", meaning: "tham quan", note: "tham quan", cat: "Bài 18" },
+      { hanzi: "当", pinyin: "dāng", meaning: "làm", note: "đương", cat: "Bài 18" },
+      { hanzi: "翻译", pinyin: "fānyì", meaning: "phiên dịch", note: "phiên dịch", cat: "Bài 18" },
+      { hanzi: "飞机", pinyin: "fēijī", meaning: "máy bay", note: "phi cơ", cat: "Bài 18" },
+      { hanzi: "飞", pinyin: "fēi", meaning: "bay", note: "phi", cat: "Bài 18" },
+      { hanzi: "火车", pinyin: "huǒchē", meaning: "tàu hỏa", note: "hỏa xa", cat: "Bài 18" },
+      { hanzi: "回来", pinyin: "huílai", meaning: "về, trở về", note: "hồi lai", cat: "Bài 18" },
+      { hanzi: "帮忙", pinyin: "bāng máng", meaning: "giúp, giúp đỡ", note: "bang mang", cat: "Bài 18" },
+      { hanzi: "帮", pinyin: "bāng", meaning: "giúp, giúp đỡ", note: "bang", cat: "Bài 18" },
+      { hanzi: "浇", pinyin: "jiāo", meaning: "tưới, dội, đổ", note: "kiêu", cat: "Bài 18" },
+      { hanzi: "花", pinyin: "huā", meaning: "hoa", note: "hoa", cat: "Bài 18" },
+      { hanzi: "没问题", pinyin: "méi wèntí", meaning: "không sao, không việc gì", note: "một vấn đề", cat: "Bài 18" },
+      { hanzi: "问题", pinyin: "wèntí", meaning: "vấn đề, câu hỏi", note: "vấn đề", cat: "Bài 18" },
+      { hanzi: "上海", pinyin: "Shànghǎi", meaning: "Thượng Hải", note: "Thượng Hải", cat: "Bài 18" },
+      { hanzi: "珍妮", pinyin: "Zhēnnī", meaning: "Jenny", note: "Tên riêng", cat: "Bài 18" },
+      { hanzi: "读者", pinyin: "Dúzhě", meaning: "Độc giả (tên tạp chí)", note: "Độc giả", cat: "Bài 18" },
+
+      // Bài 19
+      { hanzi: "光临", pinyin: "guānglín", meaning: "đến dự, hạ cố đến", note: "quang lâm", cat: "Bài 19" },
+      { hanzi: "羽绒服", pinyin: "yǔróngfú", meaning: "áo lông vũ", note: "vũ nhung phục", cat: "Bài 19" },
+      { hanzi: "又", pinyin: "yòu", meaning: "vừa... vừa...", note: "hựu", cat: "Bài 19" },
+      { hanzi: "好看", pinyin: "hǎokàn", meaning: "đẹp, xinh, ưa nhìn", note: "hảo khán", cat: "Bài 19" },
+      { hanzi: "一点儿", pinyin: "yìdiǎnr", meaning: "một chút", note: "nhất điểm nhi", cat: "Bài 19" },
+      { hanzi: "长", pinyin: "cháng", meaning: "dài", note: "trường", cat: "Bài 19" },
+      { hanzi: "短", pinyin: "duǎn", meaning: "ngắn", note: "đoản", cat: "Bài 19" },
+      { hanzi: "深", pinyin: "shēn", meaning: "thẫm, sâu, sẫm", note: "thâm", cat: "Bài 19" },
+      { hanzi: "浅", pinyin: "qiǎn", meaning: "nhạt, nông, cạn", note: "thiển", cat: "Bài 19" },
+      { hanzi: "试", pinyin: "shì", meaning: "thử", note: "thí", cat: "Bài 19" },
+      { hanzi: "可以", pinyin: "kěyǐ", meaning: "có thể", note: "khả dĩ", cat: "Bài 19" },
+      { hanzi: "当然", pinyin: "dāngrán", meaning: "tất nhiên, dĩ nhiên", note: "đương nhiên", cat: "Bài 19" },
+      { hanzi: "肥", pinyin: "féi", meaning: "to, béo, rộng", note: "phi", cat: "Bài 19" },
+      { hanzi: "胖", pinyin: "pàng", meaning: "béo, mập", note: "bạng", cat: "Bài 19" },
+      { hanzi: "瘦", pinyin: "shòu", meaning: "nhỏ, gầy, chật, hẹp", note: "sấu", cat: "Bài 19" },
+      { hanzi: "合适", pinyin: "héshì", meaning: "thích hợp, vừa vặn", note: "hợp thích", cat: "Bài 19" },
+      { hanzi: "种", pinyin: "zhǒng", meaning: "chủng loại, loại", note: "chủng", cat: "Bài 19" },
+      { hanzi: "打折", pinyin: "dǎ zhé", meaning: "giảm giá, chiết khấu", note: "đả chiết", cat: "Bài 19" },
+
+      // Bài 20
+      { hanzi: "年", pinyin: "nián", meaning: "năm", note: "niên", cat: "Bài 20" },
+      { hanzi: "今年", pinyin: "jīnnián", meaning: "năm nay", note: "kim niên", cat: "Bài 20" },
+      { hanzi: "明年", pinyin: "míngnián", meaning: "sang năm", note: "minh niên", cat: "Bài 20" },
+      { hanzi: "后年", pinyin: "hòunián", meaning: "năm sau nữa", note: "hậu niên", cat: "Bài 20" },
+      { hanzi: "去年", pinyin: "qùnián", meaning: "năm ngoái", note: "khứ niên", cat: "Bài 20" },
+      { hanzi: "毕业", pinyin: "bì yè", meaning: "tốt nghiệp", note: "tất nghiệp", cat: "Bài 20" },
+      { hanzi: "多", pinyin: "duō", meaning: "nhiều / bao nhiêu", note: "đa", cat: "Bài 20" },
+      { hanzi: "多大", pinyin: "duō dà", meaning: "bao nhiêu tuổi", note: "đa đại", cat: "Bài 20" },
+      { hanzi: "岁", pinyin: "suì", meaning: "tuổi", note: "tuế", cat: "Bài 20" },
+      { hanzi: "属", pinyin: "shǔ", meaning: "thuộc, cầm tinh", note: "thuộc", cat: "Bài 20" },
+      { hanzi: "狗", pinyin: "gǒu", meaning: "con chó", note: "cẩu", cat: "Bài 20" },
+      { hanzi: "猪", pinyin: "zhū", meaning: "con lợn", note: "trư", cat: "Bài 20" },
+      { hanzi: "生日", pinyin: "shēngrì", meaning: "sinh nhật", note: "sinh nhật", cat: "Bài 20" },
+      { hanzi: "月", pinyin: "yuè", meaning: "tháng", note: "nguyệt", cat: "Bài 20" },
+      { hanzi: "号", pinyin: "hào", meaning: "số, ngày", note: "hiệu", cat: "Bài 20" },
+      { hanzi: "正好", pinyin: "zhènghǎo", meaning: "đúng lúc", note: "chính hảo", cat: "Bài 20" },
+      { hanzi: "打算", pinyin: "dǎsuàn", meaning: "dự định, định", note: "đả toán", cat: "Bài 20" },
+      { hanzi: "过", pinyin: "guò", meaning: "đón, ăn (sinh nhật, tết)", note: "quá", cat: "Bài 20" },
+      { hanzi: "准备", pinyin: "zhǔnbèi", meaning: "chuẩn bị", note: "chuẩn bị", cat: "Bài 20" },
+      { hanzi: "举行", pinyin: "jǔxíng", meaning: "cử hành, tổ chức", note: "cử hành", cat: "Bài 20" },
+      { hanzi: "晚会", pinyin: "wǎnhuì", meaning: "dạ hội", note: "vãn hội", cat: "Bài 20" },
+      { hanzi: "参加", pinyin: "cānjiā", meaning: "tham gia", note: "tham gia", cat: "Bài 20" },
+      { hanzi: "时间", pinyin: "shíjiān", meaning: "thời gian", note: "thời gian", cat: "Bài 20" },
+      { hanzi: "点", pinyin: "diǎn", meaning: "giờ", note: "điểm", cat: "Bài 20" },
+      { hanzi: "就", pinyin: "jiù", meaning: "ngay, liền", note: "tựu", cat: "Bài 20" },
+      { hanzi: "一定", pinyin: "yídìng", meaning: "nhất định, chắc chắn", note: "nhất định", cat: "Bài 20" },
+      { hanzi: "祝", pinyin: "zhù", meaning: "chúc", note: "chúc", cat: "Bài 20" },
+      { hanzi: "快乐", pinyin: "kuàilè", meaning: "vui vẻ", note: "khoái lạc", cat: "Bài 20" },
+      { hanzi: "礼物", pinyin: "lǐwù", meaning: "quà tặng", note: "lễ vật", cat: "Bài 20" },
+      { hanzi: "玩具", pinyin: "wánjù", meaning: "đồ chơi", note: "ngoạn cụ", cat: "Bài 20" },
+      { hanzi: "出生", pinyin: "chūshēng", meaning: "sinh, ra đời", note: "xuất sinh", cat: "Bài 20" },
+      { hanzi: "有意思", pinyin: "yǒu yìsi", meaning: "hay, thú vị", note: "hữu ý tứ", cat: "Bài 20" },
+      { hanzi: "唱歌", pinyin: "chàng gē", meaning: "ca hát", note: "xướng ca", cat: "Bài 20" },
+      { hanzi: "蛋糕", pinyin: "dàngāo", meaning: "bánh ngọt, bánh ga tô", note: "đản cao", cat: "Bài 20" },
+      { hanzi: "玩儿", pinyin: "wánr", meaning: "chơi", note: "ngoạn nhi", cat: "Bài 20" },
+      { hanzi: "新年", pinyin: "xīnnián", meaning: "năm mới", note: "tân niên", cat: "Bài 20" },
+      { hanzi: "春节", pinyin: "Chūnjié", meaning: "Tết âm lịch", note: "Xuân tiết", cat: "Bài 20" },
+      { hanzi: "圣诞节", pinyin: "Shèngdàn Jié", meaning: "lễ Giáng sinh", note: "Thánh Đản tiết", cat: "Bài 20" },
+
+      // Bài 21
+      { hanzi: "上车", pinyin: "shàng chē", meaning: "lên xe", note: "thượng xa", cat: "Bài 21" },
+      { hanzi: "下车", pinyin: "xià chē", meaning: "xuống xe", note: "hạ xa", cat: "Bài 21" },
+      { hanzi: "刻", pinyin: "kè", meaning: "một khắc (15 phút)", note: "khắc", cat: "Bài 21" },
+      { hanzi: "准时", pinyin: "zhǔnshí", meaning: "đúng giờ", note: "chuẩn thời", cat: "Bài 21" },
+      { hanzi: "带", pinyin: "dài", meaning: "mang, đưa", note: "đới", cat: "Bài 21" },
+      { hanzi: "每", pinyin: "měi", meaning: "mỗi", note: "mỗi", cat: "Bài 21" },
+      { hanzi: "早上", pinyin: "zǎoshang", meaning: "buổi sáng", note: "tảo thượng", cat: "Bài 21" },
+      { hanzi: "半", pinyin: "bàn", meaning: "nửa, một nửa", note: "bán", cat: "Bài 21" },
+      { hanzi: "起床", pinyin: "qǐ chuáng", meaning: "ngủ dậy", note: "khởi sàng", cat: "Bài 21" },
+      { hanzi: "起", pinyin: "qǐ", meaning: "dậy", note: "khởi", cat: "Bài 21" },
+      { hanzi: "床", pinyin: "chuáng", meaning: "giường", note: "sàng", cat: "Bài 21" },
+      { hanzi: "早饭", pinyin: "zǎofàn", meaning: "cơm sáng", note: "tảo phạn", cat: "Bài 21" },
+      { hanzi: "午饭", pinyin: "wǔfàn", meaning: "cơm trưa", note: "ngọ phạn", cat: "Bài 21" },
+      { hanzi: "晚饭", pinyin: "wǎnfàn", meaning: "cơm tối", note: "vãn phạn", cat: "Bài 21" },
+      { hanzi: "差", pinyin: "chà", meaning: "kém, thiếu", note: "sai", cat: "Bài 21" },
+      { hanzi: "分", pinyin: "fēn", meaning: "phút", note: "phân", cat: "Bài 21" },
+      { hanzi: "教室", pinyin: "jiàoshì", meaning: "phòng học, lớp học", note: "giáo thất", cat: "Bài 21" },
+      { hanzi: "上课", pinyin: "shàng kè", meaning: "đi học, lên lớp", note: "thượng khóa", cat: "Bài 21" },
+      { hanzi: "节", pinyin: "jié", meaning: "tiết (học)", note: "tiết", cat: "Bài 21" },
+      { hanzi: "下课", pinyin: "xià kè", meaning: "tan học", note: "hạ khóa", cat: "Bài 21" },
+      { hanzi: "以后", pinyin: "yǐhòu", meaning: "sau này, sau khi", note: "dĩ hậu", cat: "Bài 21" },
+      { hanzi: "操场", pinyin: "cāochǎng", meaning: "sân tập, bãi tập", note: "thao trường", cat: "Bài 21" },
+      { hanzi: "锻炼", pinyin: "duànliàn", meaning: "rèn luyện, luyện tập", note: "đoàn luyện", cat: "Bài 21" },
+      { hanzi: "洗澡", pinyin: "xǐ zǎo", meaning: "tắm, tắm rửa", note: "tẩy tảo", cat: "Bài 21" },
+      { hanzi: "洗", pinyin: "xǐ", meaning: "giặt, rửa", note: "tẩy", cat: "Bài 21" },
+      { hanzi: "然后", pinyin: "ránhòu", meaning: "sau đó", note: "nhiên hậu", cat: "Bài 21" },
+      { hanzi: "睡觉", pinyin: "shuì jiào", meaning: "ngủ", note: "thụy giác", cat: "Bài 21" },
+      { hanzi: "爬", pinyin: "pá", meaning: "trèo, leo trèo", note: "bà", cat: "Bài 21" },
+      { hanzi: "山", pinyin: "shān", meaning: "núi", note: "sơn", cat: "Bài 21" },
+      { hanzi: "年级", pinyin: "niánjí", meaning: "lớp, năm thứ", note: "niên cấp", cat: "Bài 21" },
+      { hanzi: "出发", pinyin: "chūfā", meaning: "xuất phát", note: "xuất phát", cat: "Bài 21" },
+      { hanzi: "前", pinyin: "qián", meaning: "trước", note: "tiền", cat: "Bài 21" },
+      { hanzi: "集合", pinyin: "jíhé", meaning: "tập hợp", note: "tập hợp", cat: "Bài 21" },
+      { hanzi: "课间", pinyin: "kèjiān", meaning: "giờ nghỉ, giờ giải lao", note: "khóa gian", cat: "Bài 21" },
+      { hanzi: "上班", pinyin: "shàng bān", meaning: "đi làm", note: "thượng ban", cat: "Bài 21" },
+      { hanzi: "下班", pinyin: "xià bān", meaning: "tan làm", note: "hạ ban", cat: "Bài 21" },
+
+      // Bổ sung
+      { hanzi: "走路", pinyin: "zǒu lù", meaning: "đi bộ", note: "tẩu lộ", cat: "Bổ sung" },
+      { hanzi: "打的", pinyin: "dǎ dī", meaning: "gọi taxi", note: "đả đích", cat: "Bổ sung" },
+      { hanzi: "报纸", pinyin: "bàozhǐ", meaning: "báo giấy", note: "báo chỉ", cat: "Bổ sung" },
+      { hanzi: "跳舞", pinyin: "tiào wǔ", meaning: "nhảy múa", note: "khiêu vũ", cat: "Bổ sung" },
+      { hanzi: "照相", pinyin: "zhào xiàng", meaning: "chụp ảnh", note: "chiếu tướng", cat: "Bổ sung" },
+      { hanzi: "游泳", pinyin: "yóu yǒng", meaning: "bơi lội", note: "du vịnh", cat: "Bổ sung" },
+      { hanzi: "毛衣", pinyin: "máoyī", meaning: "áo len", note: "mao y", cat: "Bổ sung" },
+      { hanzi: "面包", pinyin: "miànbāo", meaning: "bánh mì", note: "diện bao", cat: "Bổ sung" },
+      { hanzi: "鞋", pinyin: "xié", meaning: "giầy", note: "hài", cat: "Bổ sung" },
+      { hanzi: "双", pinyin: "shuāng", meaning: "đôi", note: "song", cat: "Bổ sung" },
+      { hanzi: "薄", pinyin: "báo", meaning: "mỏng", note: "bạc", cat: "Bổ sung" },
+      { hanzi: "厚", pinyin: "hòu", meaning: "dày", note: "hậu", cat: "Bổ sung" },
+      { hanzi: "听说", pinyin: "tīngshuō", meaning: "nghe nói", note: "thính thuyết", cat: "Bổ sung" },
+      { hanzi: "冬天", pinyin: "dōngtiān", meaning: "mùa đông", note: "đông thiên", cat: "Bổ sung" },
+      { hanzi: "冷", pinyin: "lěng", meaning: "lạnh", note: "lãnh", cat: "Bổ sung" },
+      { hanzi: "机场", pinyin: "jīchǎng", meaning: "sân bay", note: "cơ trường", cat: "Bổ sung" },
+      { hanzi: "接", pinyin: "jiē", meaning: "đón, tiếp", note: "tiếp", cat: "Bổ sung" },
+      { hanzi: "展览", pinyin: "zhǎnlǎn", meaning: "triển lãm", note: "triển lãm", cat: "Bổ sung" },
+      { hanzi: "健康", pinyin: "jiànkāng", meaning: "khỏe mạnh", note: "kiện khang", cat: "Bổ sung" },
+      { hanzi: "大后年", pinyin: "dà hòunián", meaning: "ba năm nữa", note: "đại hậu niên", cat: "Bổ sung" },
+
+      // 12 Con giáp
+      { hanzi: "鼠", pinyin: "shǔ", meaning: "chuột (Tý)", note: "thử", cat: "12 Con giáp" },
+      { hanzi: "牛", pinyin: "niú", meaning: "trâu (Sửu)", note: "ngưu", cat: "12 Con giáp" },
+      { hanzi: "虎", pinyin: "hǔ", meaning: "hổ (Dần)", note: "hổ", cat: "12 Con giáp" },
+      { hanzi: "兔", pinyin: "tù", meaning: "thỏ (Mão)", note: "thố", cat: "12 Con giáp" },
+      { hanzi: "龙", pinyin: "lóng", meaning: "rồng (Thìn)", note: "long", cat: "12 Con giáp" },
+      { hanzi: "蛇", pinyin: "shé", meaning: "rắn (Tỵ)", note: "xà", cat: "12 Con giáp" },
+      { hanzi: "马", pinyin: "mǎ", meaning: "ngựa (Ngọ)", note: "mã", cat: "12 Con giáp" },
+      { hanzi: "羊", pinyin: "yáng", meaning: "dê (Mùi)", note: "dương", cat: "12 Con giáp" },
+      { hanzi: "猴", pinyin: "hóu", meaning: "khỉ (Thân)", note: "hầu", cat: "12 Con giáp" },
+      { hanzi: "鸡", pinyin: "jī", meaning: "gà (Dậu)", note: "kê", cat: "12 Con giáp" },
+      { hanzi: "狗", pinyin: "gǒu", meaning: "chó (Tuất)", note: "cẩu", cat: "12 Con giáp" },
+      { hanzi: "猪", pinyin: "zhū", meaning: "lợn (Hợi)", note: "trư", cat: "12 Con giáp" },
+    ];
+
+    /* ================= 2. TRẠNG THÁI CHUNG ================= */
+    let currentMode = 'game';
+    let currentCategory = 'Tất cả';
+    let filteredWords = [...VOCAB_DATA];
+    let fallDurationSec = Number(localStorage.getItem('pk_fall_sec'));
+    if (isNaN(fallDurationSec)) fallDurationSec = 30;
+
+    // Theo dõi tiến độ từ đã làm & hàng đợi lặp lại từ sai
+    const completedWords = new Set();
+    const wrongQueue = []; // Lưu key (hanzi|cat) của các từ sai/hết giờ/bỏ qua
+    let recentQueue = [];
+    let isCurrentFromRetry = false;
+
+    // Danh sách Pokémon có thể mua & đổi bằng Điểm
+    const POKEMON_ROSTER = [
+      { id: 'pikachu', name: 'Pikachu', emoji: '⚡', price: 0, attackName: 'Phóng Sét', beamColor: '#facc15', glowColor: '#facc15', badge: 'Hệ Điện', desc: 'Tia sét vàng cổ điển, nhanh gọn.' },
+      { id: 'charmander', name: 'Charmander', emoji: '🦎', price: 80, attackName: 'Tia Lửa', beamColor: '#fb923c', glowColor: '#f97316', badge: 'Hệ Lửa', desc: 'Đuôi lửa rực rỡ, đòn đánh ấm áp.' },
+      { id: 'squirtle', name: 'Squirtle', emoji: '🐢', price: 120, attackName: 'Súng Nước', beamColor: '#38bdf8', glowColor: '#0284c7', badge: 'Hệ Nước', desc: 'Luồng nước áp lực cao quét sạch mục tiêu.' },
+      { id: 'bulbasaur', name: 'Bulbasaur', emoji: '🌿', price: 160, attackName: 'Tia Dây Leo', beamColor: '#4ade80', glowColor: '#16a34a', badge: 'Hệ Cỏ', desc: 'Năng lượng thiên nhiên bền bỉ.' },
+      { id: 'charizard', name: 'Charizard', emoji: '🐉', price: 250, attackName: 'Rồng Lửa', beamColor: '#ef4444', glowColor: '#f97316', badge: 'Lửa / Bay', desc: 'Hóa rồng phun cột lửa hủy diệt.' },
+      { id: 'gengar', name: 'Gengar', emoji: '👻', price: 350, attackName: 'Bóng Ma', beamColor: '#c084fc', glowColor: '#9333ea', badge: 'Ma / Độc', desc: 'Tia năng lượng bóng tối bí ẩn.' },
+      { id: 'mewtwo', name: 'Mewtwo', emoji: '🔮', price: 500, attackName: 'Tâm Linh', beamColor: '#f472b6', glowColor: '#e879f9', badge: 'Huyền Thoại', desc: 'Sóng tâm lực tối thượng.' },
+    ];
+
+    let ownedPokemon = ['pikachu'];
+    let activePokemonId = 'pikachu';
+
+    try {
+      const savedOwned = JSON.parse(localStorage.getItem('pk_owned_pokemon') || '["pikachu"]');
+      if (Array.isArray(savedOwned) && savedOwned.length > 0) {
+        ownedPokemon = Array.from(new Set(['pikachu', ...savedOwned]));
+      }
+      const savedActive = localStorage.getItem('pk_active_pokemon');
+      if (savedActive && POKEMON_ROSTER.some(p => p.id === savedActive) && ownedPokemon.includes(savedActive)) {
+        activePokemonId = savedActive;
+      }
+    } catch (e) {}
+
+    function getActivePokemon() {
+      return POKEMON_ROSTER.find(p => p.id === activePokemonId) || POKEMON_ROSTER[0];
+    }
+
+    function wordKey(w) {
+      if (!w) return '';
+      return `${w.hanzi || ''}|${w.cat || ''}`;
+    }
+
+    function savePokemonState() {
+      try {
+        localStorage.setItem('pk_owned_pokemon', JSON.stringify(ownedPokemon));
+        localStorage.setItem('pk_active_pokemon', activePokemonId);
+      } catch (e) {}
+    }
+
+    function syncScoreDisplays() {
+      const scoreEl = document.getElementById('scoreDisplay');
+      const shopScoreEl = document.getElementById('shopScoreDisplay');
+      if (scoreEl) scoreEl.textContent = String(score);
+      if (shopScoreEl) shopScoreEl.textContent = String(score);
+    }
+
+    function showShopToast(msg, isError = false) {
+      const toast = document.getElementById('shopToast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.className = isError
+        ? 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-center border bg-rose-950/70 text-rose-300 border-rose-500/40'
+        : 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-center border bg-emerald-950/70 text-emerald-300 border-emerald-500/40';
+      toast.classList.remove('hidden');
+    }
+
+    function renderShop() {
+      syncScoreDisplays();
+      const grid = document.getElementById('shopGrid');
+      if (!grid) return;
+
+      grid.innerHTML = POKEMON_ROSTER.map(poke => {
+        const isOwned = ownedPokemon.includes(poke.id);
+        const isEquipped = activePokemonId === poke.id;
+        const canAfford = score >= poke.price;
+
+        let actionBtnHtml = '';
+        if (isEquipped) {
+          actionBtnHtml = `<button disabled class="w-full py-2.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-extrabold text-xs sm:text-sm cursor-default">✅ Đang ra trận</button>`;
+        } else if (isOwned) {
+          actionBtnHtml = `<button onclick="equipPokemon('${poke.id}')" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm transition">🔄 Chọn ra trận</button>`;
+        } else {
+          actionBtnHtml = `<button onclick="buyPokemon('${poke.id}')" class="w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition ${
+            canAfford
+              ? 'bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 shadow-lg shadow-yellow-500/20'
+              : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
+          }">🛒 Mua (${poke.price} điểm)</button>`;
+        }
+
+        return `
+          <div class="flex flex-col justify-between gap-3 p-4 rounded-2xl bg-slate-900/80 border ${
+            isEquipped ? 'border-emerald-400/70 shadow-lg shadow-emerald-500/10' : 'border-slate-700/80'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-slate-950 border border-slate-700 flex items-center justify-center text-3xl">${poke.emoji}</div>
+                <div>
+                  <div class="font-extrabold text-white text-sm sm:text-base">${poke.name}</div>
+                  <div class="text-[11px] text-amber-300 font-semibold">${poke.attackName}</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">${poke.badge}</span>
+            </div>
+            <p class="text-xs text-slate-400">${poke.desc}</p>
+            ${actionBtnHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyPokemon(id) {
+      const poke = POKEMON_ROSTER.find(p => p.id === id);
+      if (!poke || ownedPokemon.includes(id)) return;
+      if (score < poke.price) {
+        showShopToast(`Chưa đủ điểm! Bạn cần ${poke.price} điểm để mua ${poke.name}.`, true);
+        return;
+      }
+      score -= poke.price;
+      ownedPokemon.push(id);
+      activePokemonId = id;
+      savePokemonState();
+      syncScoreDisplays();
+      renderShop();
+      showShopToast(`🎉 Đã mở khóa và chọn ${poke.name} (${poke.attackName}) ra trận!`);
+    }
+
+    function equipPokemon(id) {
+      if (!ownedPokemon.includes(id)) return;
+      activePokemonId = id;
+      savePokemonState();
+      renderShop();
+      const poke = getActivePokemon();
+      showShopToast(`⚡ Đã đổi Pokémon chiến đấu thành ${poke.name}!`);
+    }
+
+    function updateProgressHUD() {
+      const total = filteredWords.length || 1;
+      const catKeys = new Set(filteredWords.map(wordKey));
+      let doneInCat = 0;
+      catKeys.forEach(k => { if (completedWords.has(k)) doneInCat++; });
+
+      // Hiển thị kiểu 1/100 hoặc 50/200 theo yêu cầu (nếu tổng > 0 dùng đúng tổng chủ đề, có thể đổi sang tổng toàn bộ khi ở Tất cả)
+      const doneEl = document.getElementById('doneCounter');
+      const labelEl = document.getElementById('progressLabel');
+      const barEl = document.getElementById('gameProgressBar');
+      const retryEl = document.getElementById('retryCounter');
+      const retryHintEl = document.getElementById('retryHintLabel');
+
+      const activeRetryCount = wrongQueue.filter(k => catKeys.has(k)).length;
+      if (doneEl) doneEl.textContent = `${doneInCat}/${filteredWords.length}`;
+      if (labelEl) labelEl.textContent = `Tiến độ (${currentCategory}): ${doneInCat} / ${filteredWords.length} từ`;
+      if (barEl) barEl.style.width = `${Math.min(100, (doneInCat / total) * 100)}%`;
+      if (retryEl) retryEl.textContent = String(activeRetryCount);
+      if (retryHintEl) {
+        retryHintEl.textContent = activeRetryCount > 0
+          ? `Đang có ${activeRetryCount} từ sai chờ lặp lại`
+          : 'Từ sai sẽ lặp lại ở lượt sau';
+      }
+    }
+
+    function enqueueWrongWord(w) {
+      if (!w) return;
+      const key = wordKey(w);
+      // Đưa vào cuối hàng đợi nếu chưa có, để xuất hiện lại ở các ván sau
+      const existingIdx = wrongQueue.indexOf(key);
+      if (existingIdx !== -1) wrongQueue.splice(existingIdx, 1);
+      wrongQueue.push(key);
+      updateProgressHUD();
+    }
+
+    function markWordCompleted(w) {
+      if (!w) return;
+      const key = wordKey(w);
+      completedWords.add(key);
+      const idx = wrongQueue.indexOf(key);
+      if (idx !== -1) wrongQueue.splice(idx, 1);
+      updateProgressHUD();
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 0.85;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function setFallDuration(sec) {
+      if (sec !== 0) {
+        sec = Math.max(5, Math.min(180, Math.round(sec) || 30));
+      }
+      fallDurationSec = sec;
+      localStorage.setItem('pk_fall_sec', String(sec));
+
+      document.getElementById('hudTimer').textContent = sec === 0 ? '∞' : `${sec}s`;
+      if (sec > 0) {
+        document.getElementById('timeSlider').value = sec;
+        document.getElementById('timeNumber').value = sec;
+      }
+      document.querySelectorAll('.time-preset').forEach(btn => {
+        const label = btn.textContent.trim();
+        const match = (sec === 0 && label.startsWith('∞')) || label === `${sec}s`;
+        btn.className = match
+          ? 'time-preset px-2 py-1 rounded-lg bg-yellow-500/25 text-yellow-300 border border-yellow-500/50 font-bold transition'
+          : 'time-preset px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition';
+      });
+
+      if (alien) {
+        alien.totalSec = sec;
+        alien.remainingSec = sec;
+        alien.lastTime = performance.now();
+      }
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const gameSec = document.getElementById('gameSection');
+      const shopSec = document.getElementById('shopSection');
+      const flashSec = document.getElementById('flashSection');
+      const tabGame = document.getElementById('tabGame');
+      const tabShop = document.getElementById('tabShop');
+      const tabFlash = document.getElementById('tabFlash');
+
+      gameSec.classList.add('hidden');
+      gameSec.classList.remove('flex');
+      shopSec.classList.add('hidden');
+      shopSec.classList.remove('flex');
+      flashSec.classList.add('hidden');
+      flashSec.classList.remove('flex');
+
+      tabGame.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+      tabShop.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+      tabFlash.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+
+      if (mode === 'game') {
+        gameSec.classList.remove('hidden');
+        gameSec.classList.add('flex');
+        tabGame.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 shadow';
+        resizeGameCanvas();
+        resizeDrawCanvas();
+      } else if (mode === 'shop') {
+        shopSec.classList.remove('hidden');
+        shopSec.classList.add('flex');
+        tabShop.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow';
+        renderShop();
+      } else {
+        flashSec.classList.remove('hidden');
+        flashSec.classList.add('flex');
+        tabFlash.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow';
+        renderFlashcard();
+      }
+    }
+
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentCategory = btn.dataset.cat;
+        document.querySelectorAll('.cat-btn').forEach(b => {
+          b.className = 'cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-yellow-500/50 transition';
+        });
+        btn.className = 'cat-btn shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-yellow-400 text-slate-950 transition';
+
+        filteredWords = currentCategory === 'Tất cả'
+          ? [...VOCAB_DATA]
+          : VOCAB_DATA.filter(w => w.cat === currentCategory);
+
+        flashIndex = 0;
+        isFlipped = false;
+        document.getElementById('cardInner').classList.remove('is-flipped');
+        updateProgressHUD();
+        if (currentMode === 'flash') {
+          renderFlashcard();
+        } else {
+          spawnNextAlien();
+        }
+      });
+    });
+
+    /* ================= 3. GAME PIKACHU PHÓNG SÉT ================= */
+    const gameCanvas = document.getElementById('gameCanvas');
+    const gCtx = gameCanvas.getContext('2d');
+
+    let gWidth = 600, gHeight = 260;
+    let score = 0;
+    let combo = 0;
+    let currentWord = VOCAB_DATA[0];
+    let currentTask = 'draw'; // 'draw' (hiện pinyin -> vẽ hán tự) | 'pinyin' (hiện hán tự -> gõ pinyin)
+    let alien = { x: 300, y: 44, targetY: 165, alive: true, wobble: 0, totalSec: 30, remainingSec: 30, lastTime: performance.now() };
+    let laser = { active: false, x: 300, targetY: 50, alpha: 1 };
+    let particles = [];
+    let bgStars = [];
+    let isShowingPopup = false;
+
+    const drawWrap = document.getElementById('drawCanvasWrap');
+    const pinyinWrap = document.getElementById('pinyinInputWrap');
+    const ghostWrap = document.getElementById('ghostToggleWrap');
+    const clearBtn = document.getElementById('clearBtn');
+
+    function initStars() {
+      bgStars = [];
+      for (let i = 0; i < 45; i++) {
+        bgStars.push({
+          x: Math.random() * 1000,
+          y: Math.random() * 400,
+          r: Math.random() * 1.6 + 0.4,
+          s: Math.random() * 0.5 + 0.15
+        });
+      }
+    }
+
+    function resizeGameCanvas() {
+      const rect = gameCanvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      gWidth = rect.width;
+      gHeight = rect.height;
+      gameCanvas.width = gWidth * dpr;
+      gameCanvas.height = gHeight * dpr;
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      alien.x = gWidth / 2;
+      alien.targetY = gHeight - 82;
+    }
+
+    function pickRandomWord() {
+      const list = filteredWords.length > 0 ? filteredWords : VOCAB_DATA;
+      const listKeys = new Set(list.map(wordKey));
+
+      // Ưu tiên lặp lại từ sai ở các ván sau (tránh lặp ngay lập tức 1 từ liên tiếp)
+      if (wrongQueue.length >= 2 || (wrongQueue.length === 1 && list.length === 1)) {
+        const candidateIdx = wrongQueue.findIndex(k => listKeys.has(k) && k !== wordKey(currentWord));
+        const pickIdx = candidateIdx !== -1 ? candidateIdx : wrongQueue.findIndex(k => listKeys.has(k));
+        if (pickIdx !== -1) {
+          const targetKey = wrongQueue[pickIdx];
+          const found = list.find(w => wordKey(w) === targetKey);
+          if (found) {
+            isCurrentFromRetry = true;
+            return found;
+          }
+        }
+      }
+
+      isCurrentFromRetry = false;
+      // Ưu tiên các từ chưa làm xong trước
+      const undone = list.filter(w => !completedWords.has(wordKey(w)) && wordKey(w) !== wordKey(currentWord));
+      const pool = undone.length > 0 ? undone : list.filter(w => wordKey(w) !== wordKey(currentWord));
+      const finalPool = pool.length > 0 ? pool : list;
+      const next = finalPool[Math.floor(Math.random() * finalPool.length)];
+      recentQueue.push(wordKey(next));
+      if (recentQueue.length > 5) recentQueue.shift();
+      return next;
+    }
+
+    function spawnNextAlien() {
+      currentWord = pickRandomWord();
+      currentTask = Math.random() < 0.5 ? 'draw' : 'pinyin';
+      alien = {
+        x: gWidth / 2,
+        y: 64,
+        targetY: gHeight - 82,
+        alive: true,
+        wobble: 0,
+        totalSec: fallDurationSec,
+        remainingSec: fallDurationSec,
+        lastTime: performance.now()
+      };
+      isShowingPopup = false;
+      document.getElementById('meaningPopup').classList.add('hidden');
+      document.getElementById('currentCatBadge').textContent = currentWord.cat;
+      updateProgressHUD();
+      if (currentTask === 'draw') {
+        drawWrap.classList.remove('hidden');
+        pinyinWrap.classList.add('hidden');
+        pinyinWrap.classList.remove('flex');
+        ghostWrap.classList.remove('hidden');
+        clearBtn.textContent = '🧹 Xóa vẽ lại';
+
+        document.getElementById('taskIcon').textContent = '✍️';
+        document.getElementById('taskTitle').textContent = 'Hiện Pinyin → Vẽ Hán tự:';
+        document.getElementById('targetHintLabel').textContent = currentWord.pinyin;
+        document.getElementById('sidePinyin').textContent = currentWord.pinyin;
+        document.getElementById('sideHanzi').textContent = '???';
+        document.getElementById('sideHint').textContent = 'Hãy vẽ chữ Hán tương ứng!';
+        document.getElementById('feedbackMsg').innerHTML = 'Nhìn Pinyin rồi vẽ chữ Hán, sau đó bấm <b class="text-yellow-300">PIKACHU PHÓNG SÉT!</b>';
+        clearDrawCanvas();
+        resizeDrawCanvas();
+      } else {
+        drawWrap.classList.add('hidden');
+        pinyinWrap.classList.remove('hidden');
+        pinyinWrap.classList.add('flex');
+        ghostWrap.classList.add('hidden');
+        clearBtn.textContent = '🧹 Xóa chữ';
+
+        document.getElementById('taskIcon').textContent = '⌨️';
+        document.getElementById('taskTitle').textContent = 'Hiện Hán tự → Gõ Pinyin:';
+        document.getElementById('targetHintLabel').textContent = currentWord.hanzi;
+        document.getElementById('pinyinPromptHanzi').textContent = currentWord.hanzi;
+        document.getElementById('sidePinyin').textContent = '???';
+        document.getElementById('sideHanzi').textContent = currentWord.hanzi;
+        document.getElementById('sideHint').textContent = 'Gõ Pinyin tương ứng (Enter để bắn)!';
+        document.getElementById('feedbackMsg').innerHTML = 'Gõ Pinyin (không dấu hoặc có dấu) rồi bấm <b class="text-yellow-300">PIKACHU PHÓNG SÉT!</b>';
+
+        const inp = document.getElementById('pinyinAnswerInput');
+        inp.value = '';
+        setTimeout(() => inp.focus(), 60);
+      }
+    }
+
+    function clearAction() {
+      if (currentTask === 'draw') {
+        clearDrawCanvas();
+      } else {
+        const inp = document.getElementById('pinyinAnswerInput');
+        inp.value = '';
+        inp.focus();
+      }
+    }
+
+    function normalizePinyin(str) {
+      return (str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ü/g, 'v')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/[^a-z]/g, '');
+    }
+
+    document.getElementById('pinyinAnswerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        fireCheck();
+      }
+    });
+
+    function speakCurrentWord() {
+      if (currentWord) speakText(currentWord.hanzi);
+    }
+
+    function createExplosion(x, y) {
+      const poke = getActivePokemon();
+      const colors = [poke.beamColor, poke.glowColor, '#38bdf8', '#f472b6', '#ffffff'];
+      for (let i = 0; i < 34; i++) {
+        const angle = (Math.PI * 2 * i) / 34 + Math.random() * 0.2;
+        const speed = Math.random() * 4.5 + 1.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: Math.random() * 4 + 2
+        });
+      }
+    }
+
+    function drawPikachu(x, y) {
+      const poke = getActivePokemon();
+      gCtx.save();
+      gCtx.translate(x, y);
+
+      if (poke.id === 'pikachu') {
+        // Đuôi tia sét
+        gCtx.fillStyle = '#eab308';
+        gCtx.strokeStyle = '#713f12';
+        gCtx.lineWidth = 1.5;
+        gCtx.beginPath();
+        gCtx.moveTo(14, 12);
+        gCtx.lineTo(26, 4);
+        gCtx.lineTo(20, -2);
+        gCtx.lineTo(30, -14);
+        gCtx.lineTo(18, -6);
+        gCtx.lineTo(22, 2);
+        gCtx.closePath();
+        gCtx.fill();
+        gCtx.stroke();
+
+        // Tai trái & phải
+        gCtx.fillStyle = '#facc15';
+        gCtx.beginPath();
+        gCtx.ellipse(-10, -20, 5, 13, -0.35, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.beginPath();
+        gCtx.ellipse(10, -20, 5, 13, 0.35, 0, Math.PI * 2);
+        gCtx.fill();
+
+        // Chóp tai đen
+        gCtx.fillStyle = '#1e293b';
+        gCtx.beginPath();
+        gCtx.ellipse(-13, -29, 3.5, 5, -0.35, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.beginPath();
+        gCtx.ellipse(13, -29, 3.5, 5, 0.35, 0, Math.PI * 2);
+        gCtx.fill();
+
+        // Đầu / Thân Pikachu
+        gCtx.fillStyle = '#facc15';
+        gCtx.shadowColor = '#facc15';
+        gCtx.shadowBlur = 12;
+        gCtx.beginPath();
+        gCtx.arc(0, -2, 18, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.shadowBlur = 0;
+
+        // Mắt
+        gCtx.fillStyle = '#0f172a';
+        gCtx.beginPath();
+        gCtx.arc(-6, -5, 2.5, 0, Math.PI * 2);
+        gCtx.arc(6, -5, 2.5, 0, Math.PI * 2);
+        gCtx.fill();
+
+        // Má đỏ
+        gCtx.fillStyle = '#ef4444';
+        gCtx.beginPath();
+        gCtx.arc(-11, 2, 4, 0, Math.PI * 2);
+        gCtx.arc(11, 2, 4, 0, Math.PI * 2);
+        gCtx.fill();
+
+        // Miệng
+        gCtx.strokeStyle = '#713f12';
+        gCtx.lineWidth = 1.5;
+        gCtx.beginPath();
+        gCtx.arc(-2, 1, 2.2, 0, Math.PI);
+        gCtx.arc(2, 1, 2.2, 0, Math.PI);
+        gCtx.stroke();
+      } else {
+        // Vòng hào quang & sprite Pokémon đã chọn từ Cửa hàng
+        gCtx.shadowColor = poke.glowColor;
+        gCtx.shadowBlur = 18;
+        gCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        gCtx.strokeStyle = poke.beamColor;
+        gCtx.lineWidth = 2.5;
+        gCtx.beginPath();
+        gCtx.arc(0, -4, 24, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.stroke();
+        gCtx.shadowBlur = 0;
+
+        gCtx.textAlign = 'center';
+        gCtx.textBaseline = 'middle';
+        gCtx.font = '30px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+        gCtx.fillText(poke.emoji, 0, -2);
+      }
+
+      // Nhãn tên Pokémon đang ra trận
+      gCtx.textAlign = 'center';
+      gCtx.textBaseline = 'alphabetic';
+      gCtx.fillStyle = poke.beamColor;
+      gCtx.font = 'bold 10px Inter, sans-serif';
+      gCtx.fillText(poke.name.toUpperCase(), 0, 25);
+
+      gCtx.restore();
+    }
+
+    function drawPokemonTarget(a) {
+      gCtx.save();
+      const bob = Math.sin(a.wobble) * 5;
+      const ax = a.x;
+      const ay = a.y + bob;
+
+      // Pokéball glowing target
+      gCtx.shadowColor = '#ef4444';
+      gCtx.shadowBlur = 14;
+      gCtx.beginPath();
+      gCtx.arc(ax, ay, 24, 0, Math.PI * 2);
+      gCtx.fillStyle = '#ffffff';
+      gCtx.fill();
+      gCtx.shadowBlur = 0;
+
+      // Top red half
+      gCtx.beginPath();
+      gCtx.arc(ax, ay, 24, Math.PI, 0);
+      gCtx.fillStyle = '#ef4444';
+      gCtx.fill();
+
+      // Middle black band
+      gCtx.fillStyle = '#0f172a';
+      gCtx.fillRect(ax - 24, ay - 3, 48, 6);
+
+      // Outer border
+      gCtx.strokeStyle = '#0f172a';
+      gCtx.lineWidth = 2.5;
+      gCtx.beginPath();
+      gCtx.arc(ax, ay, 24, 0, Math.PI * 2);
+      gCtx.stroke();
+
+      // Center button
+      gCtx.fillStyle = '#ffffff';
+      gCtx.beginPath();
+      gCtx.arc(ax, ay, 7, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.stroke();
+
+      // Bảng tên Pokémon: chỉ hiện 1 trong 2 (Pinyin HOẶC Hán tự)
+      gCtx.textAlign = 'center';
+      if (currentTask === 'draw') {
+        gCtx.fillStyle = '#fde047';
+        gCtx.font = 'bold 11px Inter, sans-serif';
+        gCtx.fillText('VẼ CHỮ HÁN', ax, ay - 62);
+
+        gCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        gCtx.strokeStyle = '#38bdf8';
+        gCtx.lineWidth = 2;
+        gCtx.beginPath();
+        gCtx.roundRect(ax - 76, ay - 56, 152, 32, 10);
+        gCtx.fill();
+        gCtx.stroke();
+
+        gCtx.fillStyle = '#67e8f9';
+        gCtx.font = 'bold 17px Inter, sans-serif';
+        gCtx.fillText(currentWord.pinyin, ax, ay - 34);
+      } else {
+        gCtx.fillStyle = '#fde047';
+        gCtx.font = 'bold 11px Inter, sans-serif';
+        gCtx.fillText('GÕ PINYIN', ax, ay - 62);
+
+        gCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        gCtx.strokeStyle = '#facc15';
+        gCtx.lineWidth = 2;
+        gCtx.beginPath();
+        gCtx.roundRect(ax - 70, ay - 56, 140, 32, 10);
+        gCtx.fill();
+        gCtx.stroke();
+
+        gCtx.fillStyle = '#ffffff';
+        gCtx.font = 'bold 21px "Noto Sans SC", sans-serif';
+        gCtx.fillText(currentWord.hanzi, ax, ay - 33);
+      }
+
+      // Countdown dưới Pokéball
+      if (a.totalSec > 0) {
+        gCtx.fillStyle = a.remainingSec <= 5 ? '#f87171' : '#cbd5e1';
+        gCtx.font = 'bold 11px Inter, sans-serif';
+        gCtx.fillText(`${Math.ceil(a.remainingSec)}s`, ax, ay + 40);
+      }
+
+      gCtx.restore();
+    }
+
+    function drawLightningBolt(x, startY, endY, alpha) {
+      const poke = getActivePokemon();
+      gCtx.save();
+      gCtx.strokeStyle = poke.beamColor;
+      gCtx.globalAlpha = alpha;
+      gCtx.lineWidth = 7 * alpha;
+      gCtx.shadowColor = poke.glowColor;
+      gCtx.shadowBlur = 22;
+      gCtx.beginPath();
+      gCtx.moveTo(x, startY);
+      const steps = 6;
+      for (let i = 1; i < steps; i++) {
+        const y = startY + ((endY - startY) * i) / steps;
+        const offset = (i % 2 === 0 ? -1 : 1) * (10 + Math.random() * 12);
+        gCtx.lineTo(x + offset, y);
+      }
+      gCtx.lineTo(x, endY);
+      gCtx.stroke();
+
+      gCtx.strokeStyle = '#ffffff';
+      gCtx.lineWidth = 2.5 * alpha;
+      gCtx.stroke();
+      gCtx.restore();
+    }
+
+    function gameLoop(now) {
+      gCtx.clearRect(0, 0, gWidth, gHeight);
+
+      // Stars
+      gCtx.fillStyle = '#cbd5e1';
+      bgStars.forEach(st => {
+        st.y += st.s;
+        if (st.y > gHeight) { st.y = 0; st.x = Math.random() * gWidth; }
+        gCtx.globalAlpha = 0.35 + (st.r / 4);
+        gCtx.beginPath();
+        gCtx.arc(st.x % gWidth, st.y, st.r, 0, Math.PI * 2);
+        gCtx.fill();
+      });
+      gCtx.globalAlpha = 1;
+
+      // Update & Draw Pokémon
+      if (alien.alive && !isShowingPopup) {
+        alien.wobble += 0.05;
+        if (alien.totalSec > 0) {
+          const dt = Math.min(0.1, (now - alien.lastTime) / 1000);
+          alien.lastTime = now;
+          alien.remainingSec = Math.max(0, alien.remainingSec - dt);
+          document.getElementById('hudTimer').textContent = `${Math.ceil(alien.remainingSec)}s`;
+          const progress = 1 - alien.remainingSec / alien.totalSec;
+          alien.y = 64 + progress * (alien.targetY - 64);
+          if (alien.remainingSec <= 0) {
+            combo = 0;
+            document.getElementById('comboDisplay').textContent = '0x';
+            enqueueWrongWord(currentWord);
+            showMeaningPopup('timeout');
+          }
+        }
+        drawPokemonTarget(alien);
+      }
+
+      // Lightning bolt
+      if (laser.active) {
+        drawLightningBolt(laser.x, gHeight - 46, laser.targetY, laser.alpha);
+        laser.alpha -= 0.06;
+        if (laser.alpha <= 0) laser.active = false;
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.03;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        gCtx.globalAlpha = p.life;
+        gCtx.fillStyle = p.color;
+        gCtx.beginPath();
+        gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        gCtx.fill();
+      }
+      gCtx.globalAlpha = 1;
+
+      // Player Pikachu
+      drawPikachu(gWidth / 2, gHeight - 28);
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* ================= 4. BẢNG VẼ & CHẤM ĐIỂM DỄ THỞ (>= 32%) ================= */
+    const drawCanvas = document.getElementById('drawCanvas');
+    const dCtx = drawCanvas.getContext('2d');
+    let dWidth = 320, dHeight = 220;
+    let isDrawing = false;
+    let userStrokePixels = 0;
+
+    const userMaskCanvas = document.createElement('canvas');
+    const uCtx = userMaskCanvas.getContext('2d');
+    const refMaskCanvas = document.createElement('canvas');
+    const rCtx = refMaskCanvas.getContext('2d');
+
+    function resizeDrawCanvas() {
+      const rect = drawCanvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+      dWidth = Math.round(rect.width);
+      dHeight = Math.round(rect.height);
+      drawCanvas.width = dWidth;
+      drawCanvas.height = dHeight;
+      userMaskCanvas.width = dWidth;
+      userMaskCanvas.height = dHeight;
+      refMaskCanvas.width = dWidth;
+      refMaskCanvas.height = dHeight;
+      renderDrawGuide();
+    }
+
+    function getFontSizeForWord(hanzi) {
+      const len = hanzi.length;
+      if (len === 1) return Math.min(dWidth, dHeight) * 0.72;
+      if (len === 2) return Math.min(dWidth * 0.42, dHeight * 0.65);
+      return Math.min(dWidth * 0.28, dHeight * 0.55);
+    }
+
+    function renderDrawGuide() {
+      dCtx.clearRect(0, 0, dWidth, dHeight);
+      dCtx.save();
+      dCtx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      dCtx.lineWidth = 1;
+      dCtx.setLineDash([5, 5]);
+      dCtx.beginPath();
+      dCtx.moveTo(dWidth / 2, 0); dCtx.lineTo(dWidth / 2, dHeight);
+      dCtx.moveTo(0, dHeight / 2); dCtx.lineTo(dWidth, dHeight / 2);
+      dCtx.moveTo(0, 0); dCtx.lineTo(dWidth, dHeight);
+      dCtx.moveTo(dWidth, 0); dCtx.lineTo(0, dHeight);
+      dCtx.stroke();
+      dCtx.restore();
+
+      if (document.getElementById('toggleGhost').checked && currentWord && currentTask === 'draw') {
+        const fontSize = getFontSizeForWord(currentWord.hanzi);
+        dCtx.save();
+        dCtx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+        dCtx.font = `bold ${fontSize}px "Noto Sans SC", sans-serif`;
+        dCtx.textAlign = 'center';
+        dCtx.textBaseline = 'middle';
+        dCtx.fillText(currentWord.hanzi, dWidth / 2, dHeight / 2 + 4);
+        dCtx.restore();
+      }
+      dCtx.drawImage(userMaskCanvas, 0, 0);
+    }
+
+    document.getElementById('toggleGhost').addEventListener('change', renderDrawGuide);
+
+    function clearDrawCanvas() {
+      userStrokePixels = 0;
+      uCtx.clearRect(0, 0, dWidth, dHeight);
+      renderDrawGuide();
+    }
+
+    function getPointerPos(e) {
+      const rect = drawCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (dWidth / rect.width),
+        y: (clientY - rect.top) * (dHeight / rect.height)
+      };
+    }
+
+    function startDraw(e) {
+      if (isShowingPopup || currentTask !== 'draw') return;
+      e.preventDefault();
+      isDrawing = true;
+      const pos = getPointerPos(e);
+      uCtx.strokeStyle = '#facc15';
+      uCtx.lineWidth = Math.max(9, Math.min(dWidth, dHeight) * 0.048);
+      uCtx.lineCap = 'round';
+      uCtx.lineJoin = 'round';
+      uCtx.beginPath();
+      uCtx.moveTo(pos.x, pos.y);
+      uCtx.lineTo(pos.x + 0.1, pos.y + 0.1);
+      uCtx.stroke();
+      userStrokePixels += 5;
+      renderDrawGuide();
+    }
+
+    function moveDraw(e) {
+      if (!isDrawing) return;
+      e.preventDefault();
+      const pos = getPointerPos(e);
+      uCtx.lineTo(pos.x, pos.y);
+      uCtx.stroke();
+      userStrokePixels += 2;
+      renderDrawGuide();
+    }
+
+    function endDraw() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      uCtx.closePath();
+    }
+
+    drawCanvas.addEventListener('mousedown', startDraw);
+    drawCanvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    drawCanvas.addEventListener('touchstart', startDraw, { passive: false });
+    drawCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+    drawCanvas.addEventListener('touchend', endDraw);
+
+    function evaluateDrawing() {
+      if (userStrokePixels < 12) return { pass: false, reason: 'empty', f1: 0 };
+
+      rCtx.clearRect(0, 0, dWidth, dHeight);
+      const fontSize = getFontSizeForWord(currentWord.hanzi);
+      rCtx.font = `bold ${fontSize}px "Noto Sans SC", sans-serif`;
+      rCtx.textAlign = 'center';
+      rCtx.textBaseline = 'middle';
+      rCtx.fillStyle = '#ffffff';
+      rCtx.strokeStyle = '#ffffff';
+      rCtx.lineWidth = Math.max(12, fontSize * 0.12);
+      rCtx.strokeText(currentWord.hanzi, dWidth / 2, dHeight / 2 + 4);
+      rCtx.fillText(currentWord.hanzi, dWidth / 2, dHeight / 2 + 4);
+
+      const userImg = uCtx.getImageData(0, 0, dWidth, dHeight).data;
+      const refImg = rCtx.getImageData(0, 0, dWidth, dHeight).data;
+
+      let refTotal = 0, userTotal = 0, hitCount = 0;
+      for (let i = 3; i < refImg.length; i += 8) {
+        const isRef = refImg[i] > 50;
+        const isUser = userImg[i] > 50;
+        if (isRef) refTotal++;
+        if (isUser) userTotal++;
+        if (isRef && isUser) hitCount++;
+      }
+
+      if (userTotal < 25) return { pass: false, reason: 'empty', f1: 0 };
+
+      const precision = hitCount / userTotal;
+      const recall = hitCount / (refTotal || 1);
+      const f1 = (precision + recall) > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+
+      // Dễ thở: hơi giống là bắn trúng
+      const pass = (precision >= 0.35 && recall >= 0.25) || f1 >= 0.32;
+      return { pass, precision, recall, f1 };
+    }
+
+    function showMeaningPopup(status) {
+      isShowingPopup = true;
+      const popup = document.getElementById('meaningPopup');
+      const tag = document.getElementById('popupTag');
+      if (status === 'hit') {
+        tag.textContent = isCurrentFromRetry ? '⚡ ÔN LẠI THÀNH CÔNG!' : '⚡ PIKACHU BẮN TRÚNG!';
+        tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 mb-2';
+      } else if (status === 'timeout') {
+        tag.textContent = '⏰ HẾT GIỜ! (Sẽ lặp lại)';
+        tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 mb-2';
+      } else {
+        tag.textContent = '💡 ĐÁP ÁN (Sẽ lặp lại)';
+        tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 mb-2';
+      }
+      document.getElementById('popupHanzi').textContent = currentWord.hanzi;
+      document.getElementById('popupPinyin').textContent = currentWord.pinyin;
+      document.getElementById('popupMeaning').textContent = currentWord.meaning;
+      document.getElementById('popupNote').textContent = currentWord.note ? `Hán Việt: ${currentWord.note}` : `Chủ đề: ${currentWord.cat}`;
+      popup.classList.remove('hidden');
+
+      speakText(currentWord.hanzi);
+      setTimeout(() => spawnNextAlien(), 2400);
+    }
+
+    function fireCheck() {
+      if (isShowingPopup || !alien.alive) return;
+      const fb = document.getElementById('feedbackMsg');
+      const box = document.getElementById('drawBox');
+
+      if (currentTask === 'pinyin') {
+        const userVal = document.getElementById('pinyinAnswerInput').value.trim();
+        if (!userVal) {
+          fb.innerHTML = '<span class="text-amber-300">Bạn chưa gõ Pinyin kìa!</span>';
+          return;
+        }
+        const userNorm = normalizePinyin(userVal);
+        const targetNorm = normalizePinyin(currentWord.pinyin);
+        if (userNorm === targetNorm || userNorm.replace(/u/g, 'v') === targetNorm.replace(/u/g, 'v')) {
+          alien.alive = false;
+          laser = { active: true, x: alien.x, targetY: alien.y, alpha: 1 };
+          createExplosion(alien.x, alien.y);
+          combo++;
+          score += 10 * combo;
+          syncScoreDisplays();
+          document.getElementById('comboDisplay').textContent = combo + 'x';
+          markWordCompleted(currentWord);
+          fb.innerHTML = `<span class="text-emerald-300 font-bold">Chính xác! Pinyin: "${currentWord.pinyin}"</span>`;
+          setTimeout(() => showMeaningPopup('hit'), 260);
+        } else {
+          combo = 0;
+          document.getElementById('comboDisplay').textContent = '0x';
+          enqueueWrongWord(currentWord);
+          box.classList.remove('animate-shake'); void box.offsetWidth; box.classList.add('animate-shake');
+          fb.innerHTML = '<span class="text-pink-400 font-semibold">Sai Pinyin rồi! Từ này sẽ được lặp lại ở lượt sau.</span>';
+        }
+        return;
+      }
+
+      const result = evaluateDrawing();
+      if (result.reason === 'empty') {
+        fb.innerHTML = '<span class="text-amber-300">Bạn chưa vẽ chữ nào kìa!</span>';
+        return;
+      }
+
+      if (result.pass) {
+        alien.alive = false;
+        laser = { active: true, x: alien.x, targetY: alien.y, alpha: 1 };
+        createExplosion(alien.x, alien.y);
+        combo++;
+        score += 10 * combo;
+        syncScoreDisplays();
+        document.getElementById('comboDisplay').textContent = combo + 'x';
+        markWordCompleted(currentWord);
+        fb.innerHTML = `<span class="text-emerald-300 font-bold">Chính xác! (${Math.round(result.f1 * 100)}% khớp)</span>`;
+        setTimeout(() => showMeaningPopup('hit'), 260);
+      } else {
+        combo = 0;
+        document.getElementById('comboDisplay').textContent = '0x';
+        enqueueWrongWord(currentWord);
+        box.classList.remove('animate-shake'); void box.offsetWidth; box.classList.add('animate-shake');
+        fb.innerHTML = `<span class="text-pink-400 font-semibold">Chưa giống lắm! Khớp: ${Math.round(result.f1 * 100)}% — sẽ lặp lại ở lượt sau.</span>`;
+      }
+    }
+
+    function skipWord() {
+      if (isShowingPopup) return;
+      combo = 0;
+      document.getElementById('comboDisplay').textContent = '0x';
+      enqueueWrongWord(currentWord);
+      showMeaningPopup('skip');
+    }
+
+    /* ================= 5. FLASHCARD ================= */
+    let flashIndex = 0;
+    let isFlipped = false;
+    const masteredSet = new Set();
+
+    function renderFlashcard() {
+      if (filteredWords.length === 0) return;
+      if (flashIndex >= filteredWords.length) flashIndex = 0;
+      if (flashIndex < 0) flashIndex = filteredWords.length - 1;
+
+      const w = filteredWords[flashIndex];
+      const showPinyin = document.getElementById('toggleFlashPinyin').checked;
+
+      document.getElementById('fcCat').textContent = w.cat;
+      document.getElementById('fcHanzi').textContent = w.hanzi;
+      document.getElementById('fcPinyin').textContent = showPinyin ? w.pinyin : '••••••';
+      document.getElementById('fcBackHanzi').textContent = w.hanzi;
+      document.getElementById('fcBackPinyin').textContent = w.pinyin;
+      document.getElementById('fcMeaning').textContent = w.meaning;
+      document.getElementById('fcNote').textContent = w.note ? `Hán Việt: ${w.note}` : `Chủ đề: ${w.cat}`;
+
+      document.getElementById('flashCounter').textContent = `Thẻ ${flashIndex + 1} / ${filteredWords.length}`;
+      document.getElementById('flashProgress').style.width = `${((flashIndex + 1) / filteredWords.length) * 100}%`;
+      document.getElementById('masteredCounter').textContent = `Đã thuộc: ${masteredSet.size}`;
+
+      const btnM = document.getElementById('btnMastered');
+      if (masteredSet.has(w.hanzi)) {
+        btnM.textContent = '⭐ Đã nhớ';
+        btnM.className = 'py-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm transition shadow-lg shadow-emerald-500/30';
+      } else {
+        btnM.textContent = '✅ Đã thuộc';
+        btnM.className = 'py-3 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/50 border border-emerald-500/40 text-emerald-300 font-bold text-sm transition';
+      }
+    }
+
+    function flipCard() {
+      isFlipped = !isFlipped;
+      document.getElementById('cardInner').classList.toggle('is-flipped', isFlipped);
+    }
+
+    function nextCard() {
+      isFlipped = false;
+      document.getElementById('cardInner').classList.remove('is-flipped');
+      flashIndex = (flashIndex + 1) % filteredWords.length;
+      setTimeout(renderFlashcard, 120);
+    }
+
+    function prevCard() {
+      isFlipped = false;
+      document.getElementById('cardInner').classList.remove('is-flipped');
+      flashIndex = (flashIndex - 1 + filteredWords.length) % filteredWords.length;
+      setTimeout(renderFlashcard, 120);
+    }
+
+    function shuffleFlashcards() {
+      for (let i = filteredWords.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [filteredWords[i], filteredWords[j]] = [filteredWords[j], filteredWords[i]];
+      }
+      flashIndex = 0;
+      isFlipped = false;
+      document.getElementById('cardInner').classList.remove('is-flipped');
+      renderFlashcard();
+    }
+
+    function toggleMastered() {
+      const w = filteredWords[flashIndex];
+      if (!w) return;
+      if (masteredSet.has(w.hanzi)) masteredSet.delete(w.hanzi);
+      else masteredSet.add(w.hanzi);
+      renderFlashcard();
+    }
+
+    function speakFlashWord() {
+      const w = filteredWords[flashIndex];
+      if (w) speakText(w.hanzi);
+    }
+
+    /* ================= 6. KHỞI ĐỘNG ================= */
+    window.addEventListener('resize', () => {
+      if (currentMode === 'game') {
+        resizeGameCanvas();
+        resizeDrawCanvas();
+      }
+    });
+
+    window.onload = () => {
+      setFallDuration(fallDurationSec);
+      syncScoreDisplays();
+      renderShop();
+      initStars();
+      resizeGameCanvas();
+      resizeDrawCanvas();
+      updateProgressHUD();
+      spawnNextAlien();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
